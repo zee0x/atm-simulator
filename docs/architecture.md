@@ -1,27 +1,22 @@
 # Architecture
 
 ```mermaid
-flowchart LR
-    dev([Developer]) -- git push --> gh[(GitHub repository)]
-    gh -- triggers --> b
-
-    subgraph CI["GitHub Actions (.github/workflows/ci-cd.yml)"]
-        direction TB
-        b[1 Build] --> t[2 Test - pytest] --> p[3 Package - docker build] --> o[4 Observability check] --> d[5 Deploy]
+flowchart TB
+    subgraph CI["Delivery: GitHub Actions pipeline (.github/workflows/ci-cd.yml)"]
+        direction LR
+        dev([Developer]) -- git push --> gh[(GitHub repo)] -- triggers --> b[1 Build] --> t[2 Test<br/>pytest] --> p[3 Package<br/>docker build] --> o[4 Observability<br/>check] --> d[5 Deploy] -- deploy hook --> render[Render<br/>live app]
+        p -- push image --> ghcr[(GHCR)]
     end
-    p -- push image --> ghcr[(GitHub Container Registry)]
-    d -- deploy hook --> render[Render: public ATM app]
-    o -. "docker compose up + traffic" .-> app
-
-    subgraph Compose["docker compose (local laptop / CI)"]
-        direction TB
-        user([Browser / traffic script]) -- HTTP --> app[ATM app - Flask + SQLite]
-        app -- "/metrics pulled every 5 s" --> prom[Prometheus + alert rules]
-        app -- "JSON log file, shared volume" --> alloy[Grafana Alloy]
+    subgraph RT["Runtime: docker compose (laptop and CI)"]
+        direction LR
+        user([Browser /<br/>traffic script]) -- HTTP --> app[ATM app<br/>Flask + SQLite]
+        app -- "/metrics<br/>pull every 5 s" --> prom[Prometheus<br/>+ alert rules]
+        app -- "JSON log file<br/>shared volume" --> alloy[Grafana<br/>Alloy]
         alloy -- push --> loki[Loki]
-        prom -- PromQL --> grafana[Grafana dashboard]
+        prom -- PromQL --> grafana[Grafana<br/>dashboard]
         loki -- LogQL --> grafana
     end
+    CI -. "step 4 starts the stack" .-> RT
 ```
 
 | Flow | From → To | How |

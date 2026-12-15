@@ -8,3 +8,6 @@ data/
 logs/
 *.db
 .env
+
+# Word report (submitted separately, generated locally)
+report/
