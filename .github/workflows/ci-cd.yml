@@ -159,7 +159,9 @@ jobs:
             echo "::warning::RENDER_DEPLOY_HOOK_URL secret is not set - skipping deployment."
             exit 0
           fi
-          curl -fsS -X POST "$DEPLOY_HOOK?ref=${{ github.sha }}"
+          # The hook URL already contains "?key=...", so the commit is added with "&".
+          case "$DEPLOY_HOOK" in *\?*) sep="&" ;; *) sep="?" ;; esac
+          curl -fsS -X POST "${DEPLOY_HOOK}${sep}ref=${{ github.sha }}" -o /dev/null
           echo "Deploy of ${{ github.sha }} triggered."
       - name: Wait until the new version is live
         if: env.LIVE_URL != ''
