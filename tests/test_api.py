@@ -212,6 +212,13 @@ def test_withdraw_returns_chosen_breakdown(client):
     assert body["notes"] == [{"note": 100, "count": 2}, {"note": 50, "count": 2}]
 
 
+def test_withdraw_returns_increasing_transaction_number(client):
+    token = logged_in(client)
+    first = withdraw(client, token, 50).get_json()["transaction_id"]
+    second = withdraw(client, token, 100).get_json()["transaction_id"]
+    assert isinstance(first, int) and second > first
+
+
 # ---- session timeout ----------------------------------------------------------------
 def test_session_expires_after_inactivity(client, clock):
     token = logged_in(client)

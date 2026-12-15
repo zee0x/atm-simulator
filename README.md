@@ -10,7 +10,7 @@ Prometheus, Grafana and Loki.
 
 **Live demo:** https://atm-simulator-rr8w.onrender.com (free Render instance: the first visit after a quiet period can take about a minute to wake up, and demo data resets on each deploy)
 
-![ATM dispensing 350 TL](docs/screenshots/09-take-cash.png)
+![ATM in Turkish: notes in a fan and the printed receipt](docs/screenshots/14-tr-take-cash.png)
 
 ## Tools
 
@@ -72,6 +72,8 @@ pytest -v
 - Quick amounts: 50, 100, 200, 300 and 500 TL, or type another amount.
 - Notes: choose **Large notes** (largest first, e.g. 350 TL = 200 + 100 + 50) or **Mixed notes** (more 50s and 100s). The breakdown is shown on screen, on the receipt and in the history.
 - The session ends after 2 minutes without activity.
+- **EN / TR** switch in the top bar: every screen, the keypad (İPTAL / DÜZELT / ONAY) and the receipt switch to Turkish, with Turkish number format (1.350,00 ₺).
+- Cash-out: the machine counts the notes, they slide out one by one into a fan while the cash slot glows green, and a receipt is printed line by line (date `dd.mm.yyyy`, transaction number, note breakdown). Click the receipt to save it as a PNG.
 
 ## API
 
@@ -80,7 +82,7 @@ pytest -v
 | POST | `/api/card` | Insert the card (optional `new_pin`), returns a session token |
 | POST | `/api/verify-pin` | Check the PIN |
 | GET | `/api/account` | Balance and transaction history |
-| POST | `/api/withdraw` | Withdraw cash: `{"amount_tl": 350, "notes": "large"}` |
+| POST | `/api/withdraw` | Withdraw cash: `{"amount_tl": 350, "notes": "large"}`, returns the note breakdown and a transaction number |
 | GET | `/health` | Health check |
 | GET | `/metrics` | Prometheus metrics |
 

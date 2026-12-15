@@ -13,15 +13,19 @@
   <header class="demo-bar" role="region" aria-label="Demo information">
     <div class="demo-bar__info">
       <span class="demo-badge">DEMO</span>
-      <span>Demo card PIN: <strong id="bar-pin" class="pin-chip">1234</strong> — or set your own PIN</span>
+      <span><span data-i18n="bar_pin">Demo card PIN:</span> <strong id="bar-pin" class="pin-chip">1234</strong> <span data-i18n="bar_or">— or set your own PIN</span></span>
     </div>
     <form class="demo-bar__form" id="pin-form" novalidate>
-      <label for="custom-pin">Set your own PIN</label>
+      <label for="custom-pin" data-i18n="bar_label">Set your own PIN</label>
       <input id="custom-pin" name="custom-pin" type="text" inputmode="numeric" autocomplete="off"
-             maxlength="4" pattern="\d{4}" placeholder="4 digits" aria-describedby="pin-form-msg">
-      <button type="submit" class="btn-save" id="pin-save">Save</button>
+             maxlength="4" pattern="\d{4}" placeholder="4 digits" data-i18n-ph="bar_placeholder" aria-describedby="pin-form-msg">
+      <button type="submit" class="btn-save" id="pin-save" data-i18n="bar_save">Save</button>
       <span id="pin-form-msg" class="form-msg" role="status" aria-live="polite"></span>
     </form>
+    <div class="lang-switch" role="group" aria-label="Language / Dil">
+      <button type="button" data-lang="en" aria-pressed="true" title="English">EN</button>
+      <button type="button" data-lang="tr" aria-pressed="false" title="Türkçe">TR</button>
+    </div>
     <button type="button" class="mute-btn" id="mute-btn" aria-pressed="false" title="Mute sounds">
       <span aria-hidden="true" id="mute-icon">🔊</span><span class="sr-only" id="mute-label">Mute sounds</span>
     </button>
@@ -31,11 +35,11 @@
     <!-- The demo bank card beside the machine -->
     <section class="card-area" aria-label="Your demo bank card">
       <button type="button" class="insert-hint" id="insert-hint">
-        <span class="insert-hint__text">Click here to insert your card</span>
+        <span class="insert-hint__text" data-i18n="hint_insert">Click here to insert your card</span>
         <span class="insert-hint__arrow" aria-hidden="true">➜</span>
       </button>
       <div class="card-holder" id="card-holder">
-        <button type="button" class="bank-card" id="demo-card" aria-label="Demo bank card ending 7421. Click to insert it into the ATM.">
+        <button type="button" class="bank-card" id="demo-card" aria-label="Demo bank card ending 7421. Click to insert it into the ATM." data-i18n-aria="card_aria">
           <span class="bank-card__brand">DEMO BANK</span>
           <span class="bank-card__chip" aria-hidden="true"></span>
           <span class="bank-card__contactless" aria-hidden="true">)))</span>
@@ -44,14 +48,14 @@
           <span class="bank-card__network" aria-hidden="true"><i></i><i></i></span>
           <span class="sticky-note" aria-hidden="true">PIN<br><b id="note-pin">1234</b></span>
         </button>
-        <p class="card-placeholder" id="card-placeholder">Your card is in the machine</p>
+        <p class="card-placeholder" id="card-placeholder" data-i18n="card_in_machine">Your card is in the machine</p>
       </div>
     </section>
 
     <!-- The ATM machine -->
     <section class="atm" aria-label="ATM machine">
       <div class="atm__top">
-        <div class="atm__sign"><span class="atm__logo" aria-hidden="true">◆</span> DEMO BANK <small>24h ATM</small></div>
+        <div class="atm__sign"><span class="atm__logo" aria-hidden="true">◆</span> DEMO BANK <small data-i18n="sign_24h">24h ATM</small></div>
       </div>
 
       <div class="atm__face">
@@ -90,16 +94,16 @@
               <span class="key key--blank" aria-hidden="true"></span>
             </div>
             <div class="keypad__fn">
-              <button type="button" class="key key--fn key--cancel" data-key="cancel"><span>CANCEL</span><small>Esc</small></button>
-              <button type="button" class="key key--fn key--clear" data-key="clear"><span>CLEAR</span><small>Del</small></button>
-              <button type="button" class="key key--fn key--enter" data-key="enter"><span>ENTER</span><small>↵</small></button>
+              <button type="button" class="key key--fn key--cancel" data-key="cancel"><span data-i18n="key_cancel">CANCEL</span><small>Esc</small></button>
+              <button type="button" class="key key--fn key--clear" data-key="clear"><span data-i18n="key_clear">CLEAR</span><small>Del</small></button>
+              <button type="button" class="key key--fn key--enter" data-key="enter"><span data-i18n="key_enter">ENTER</span><small>↵</small></button>
             </div>
           </div>
 
           <div class="slots">
             <div class="card-slot" id="card-slot">
-              <div class="slot-pointer" id="slot-pointer" aria-hidden="true">Insert card <span>⬇</span></div>
-              <div class="card-slot__label"><span class="mini-card-icon" aria-hidden="true"></span> CARD</div>
+              <div class="slot-pointer" id="slot-pointer" aria-hidden="true"><b data-i18n="slot_insert">Insert card</b> <span>⬇</span></div>
+              <div class="card-slot__label"><span class="mini-card-icon" aria-hidden="true"></span> <span data-i18n="label_card">CARD</span></div>
               <div class="card-slot__mouth">
                 <span class="slot-light" id="slot-light" aria-hidden="true"></span>
                 <span class="slot-opening"></span>
@@ -109,21 +113,21 @@
               </div>
             </div>
             <div class="receipt-slot">
-              <div class="card-slot__label">RECEIPT</div>
+              <div class="card-slot__label" data-i18n="label_receipt">RECEIPT</div>
               <div class="receipt-slot__mouth"><span class="slot-opening slot-opening--thin"></span></div>
               <div class="receipt-track">
-                <button type="button" class="receipt" id="receipt" tabindex="-1" aria-label="Receipt"></button>
+                <button type="button" class="receipt" id="receipt" tabindex="-1" aria-label="Receipt"><span class="receipt__text" id="receipt-text"></span><span class="receipt__tag" data-i18n="receipt_save">⤓ Save receipt</span></button>
               </div>
             </div>
           </div>
         </div>
 
         <div class="dispenser">
-          <div class="dispenser__label">CASH <span class="dispenser__light" id="cash-light" aria-hidden="true"></span></div>
-          <div class="dispenser__mouth"><span class="slot-opening slot-opening--wide"></span></div>
+          <div class="dispenser__label"><span data-i18n="label_cash">CASH</span> <span class="dispenser__light" id="cash-light" aria-hidden="true"></span></div>
+          <div class="dispenser__mouth" id="cash-mouth"><span class="slot-opening slot-opening--wide"></span></div>
           <div class="cash-track">
             <button type="button" class="cash" id="cash" tabindex="-1" aria-label="Your cash. Click to take it.">
-              <span class="cash__tag">Click to take your cash</span>
+              <span class="cash__tag" data-i18n="cash_tag">Click to take your cash</span>
             </button>
           </div>
         </div>
@@ -135,7 +139,7 @@
   <footer class="footer">
     <span>ATM Simulator · ESOF401 Final Assignment</span>
     <span id="student-line"></span>
-    <span>Keyboard: digits · <kbd>Enter</kbd> · <kbd>Del</kbd>/<kbd>Backspace</kbd> · <kbd>Esc</kbd></span>
+    <span data-i18n-html="footer_keys">Keyboard: digits · <kbd>Enter</kbd> · <kbd>Del</kbd>/<kbd>Backspace</kbd> · <kbd>Esc</kbd></span>
   </footer>
 
   <script src="/static/app.js"></script>
