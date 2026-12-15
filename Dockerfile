@@ -31,4 +31,4 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8000\")}/health', timeout=2)"
 
 # One worker keeps Prometheus counters in a single process; threads handle concurrency.
-CMD gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads 8 wsgi:app
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads 8 wsgi:app"]
