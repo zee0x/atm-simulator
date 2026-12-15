@@ -30,7 +30,7 @@ The most important lines of every configuration file, in plain words.
 |---|---|
 | `on: push (main), pull_request, workflow_dispatch` | Runs on every push/PR and can be started by hand. |
 | Job `build` | Installs dependencies, compiles all Python files and creates the app once (catches import/syntax errors). |
-| Job `test` (`needs: build`) | Runs `pytest -v` (34 tests) and uploads the JUnit report as an artifact. |
+| Job `test` (`needs: build`) | Runs `pytest -v` (35 tests) and uploads the JUnit report as an artifact. |
 | Job `package` (`needs: test`) | `docker/build-push-action` builds the image with the commit SHA as `APP_VERSION`, starts it and checks `/health` and `/metrics`; on `main` it pushes `ghcr.io/<owner>/atm-simulator:latest` and `:<sha>` using the built-in `GITHUB_TOKEN` (`permissions: packages: write`). |
 | Job `observability` | Starts the whole `docker compose` stack, runs `scripts/generate_traffic.py`, then asks Prometheus (`up{job="atm-simulator"}`), Loki (warning and error logs) and Grafana (data sources + dashboard) through their HTTP APIs. The job fails if any tool did not receive data. |
 | Job `deploy` (`if: push to main`) | Calls the Render deploy hook stored in the secret `RENDER_DEPLOY_HOOK_URL`, then polls `LIVE_URL/health` until the new commit SHA is reported. No secret is written in the repository. |
