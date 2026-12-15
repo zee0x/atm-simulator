@@ -8,6 +8,8 @@ transaction history. Backend: Python (Flask + SQLite). Frontend: HTML, CSS and J
 The project is packaged with Docker, built and deployed by a GitHub Actions pipeline, and monitored with
 Prometheus, Grafana and Loki.
 
+**Live demo:** https://atm-simulator-rr8w.onrender.com (free Render instance: the first visit after a quiet period can take about a minute to wake up, and demo data resets on each deploy)
+
 ![ATM](docs/screenshots/04-menu.png)
 
 ## Tools
