@@ -110,9 +110,9 @@ jobs:
       - name: Prometheus scrapes the app
         run: |
           sleep 15
-          curl -fsS 'localhost:9090/api/v1/query?query=up{job="atm-simulator"}' | tee /tmp/up.json
+          curl -fsS -G localhost:9090/api/v1/query --data-urlencode 'query=up{job="atm-simulator"}' | tee /tmp/up.json; echo
           grep -q '"value":\[[0-9.]*,"1"\]' /tmp/up.json
-          curl -fsS 'localhost:9090/api/v1/query?query=sum(atm_http_requests_total)' | tee /tmp/req.json
+          curl -fsS -G localhost:9090/api/v1/query --data-urlencode 'query=sum(atm_http_requests_total)' | tee /tmp/req.json; echo
           grep -q '"result":\[{' /tmp/req.json
       - name: Loki received warning and error logs
         run: |
