@@ -1,6 +1,6 @@
 # ATM Simulator — Package, Deploy and Observe
 
-[![CI/CD](https://github.com/OWNER/atm-simulator/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/OWNER/atm-simulator/actions/workflows/ci-cd.yml)
+[![CI/CD](https://github.com/zee0x/atm-simulator/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/zee0x/atm-simulator/actions/workflows/ci-cd.yml)
 
 A realistic ATM machine in the browser (insert the card, enter the PIN, check the balance, withdraw cash, see the history),
 built as the ESOF401 *Software Deployment and Maintenance* final assignment. The app is small; the focus is on
@@ -80,7 +80,7 @@ curl -b jar -X POST localhost:8000/api/withdraw   -H "X-Session-Token: <token>" 
 ### Option A — the whole system with Docker (app + Prometheus + Grafana + Loki + Alloy)
 Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 ```bash
-git clone https://github.com/OWNER/atm-simulator.git
+git clone https://github.com/zee0x/atm-simulator.git
 cd atm-simulator
 cp .env.example .env          # put your name / student ID and a Grafana password in .env
 docker compose up -d --build
@@ -129,7 +129,7 @@ insufficient funds, invalid amounts, withdrawal saved in history, seeded history
                          (main only)     Grafana                   commit (main only)
 ```
 
-- Image: `ghcr.io/OWNER/atm-simulator:latest` and `:<commit-sha>`.
+- Image: `ghcr.io/zee0x/atm-simulator:latest` and `:<commit-sha>`.
 - Secrets (never committed): `RENDER_DEPLOY_HOOK_URL` (repository secret). Variable: `LIVE_URL`.
 
 ## Observability
