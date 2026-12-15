@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ATM Simulator — Demo Bank</title>
+  <meta name="description" content="A realistic ATM simulator: insert the demo card, enter the PIN, check your balance and withdraw cash.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='14' width='56' height='36' rx='6' fill='%231d4ed8'/%3E%3Crect x='12' y='24' width='12' height='9' rx='2' fill='%23facc15'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- Demo info bar: the PIN is public on purpose, this is a simulator. -->
+  <header class="demo-bar" role="region" aria-label="Demo information">
+    <div class="demo-bar__info">
+      <span class="demo-badge">DEMO</span>
+      <span>Demo card PIN: <strong id="bar-pin" class="pin-chip">1234</strong> — or set your own PIN</span>
+    </div>
+    <form class="demo-bar__form" id="pin-form" novalidate>
+      <label for="custom-pin">Set your own PIN</label>
+      <input id="custom-pin" name="custom-pin" type="text" inputmode="numeric" autocomplete="off"
+             maxlength="4" pattern="\d{4}" placeholder="4 digits" aria-describedby="pin-form-msg">
+      <button type="submit" class="btn-save" id="pin-save">Save</button>
+      <span id="pin-form-msg" class="form-msg" role="status" aria-live="polite"></span>
+    </form>
+    <button type="button" class="mute-btn" id="mute-btn" aria-pressed="false" title="Mute sounds">
+      <span aria-hidden="true" id="mute-icon">🔊</span><span class="sr-only" id="mute-label">Mute sounds</span>
+    </button>
+  </header>
+
+  <main class="stage">
+    <!-- The demo bank card beside the machine -->
+    <section class="card-area" aria-label="Your demo bank card">
+      <button type="button" class="insert-hint" id="insert-hint">
+        <span class="insert-hint__text">Click here to insert your card</span>
+        <span class="insert-hint__arrow" aria-hidden="true">➜</span>
+      </button>
+      <div class="card-holder" id="card-holder">
+        <button type="button" class="bank-card" id="demo-card" aria-label="Demo bank card ending 7421. Click to insert it into the ATM.">
+          <span class="bank-card__brand">DEMO BANK</span>
+          <span class="bank-card__chip" aria-hidden="true"></span>
+          <span class="bank-card__contactless" aria-hidden="true">)))</span>
+          <span class="bank-card__number">4532 •••• •••• 7421</span>
+          <span class="bank-card__meta"><span>DEMO CARDHOLDER</span><span>VALID THRU 12/30</span></span>
+          <span class="bank-card__network" aria-hidden="true"><i></i><i></i></span>
+          <span class="sticky-note" aria-hidden="true">PIN<br><b id="note-pin">1234</b></span>
+        </button>
+        <p class="card-placeholder" id="card-placeholder">Your card is in the machine</p>
+      </div>
+    </section>
+
+    <!-- The ATM machine -->
+    <section class="atm" aria-label="ATM machine">
+      <div class="atm__top">
+        <div class="atm__sign"><span class="atm__logo" aria-hidden="true">◆</span> DEMO BANK <small>24h ATM</small></div>
+      </div>
+
+      <div class="atm__face">
+        <div class="screen-row">
+          <div class="side-btns side-btns--left">
+            <button type="button" class="side-btn" data-slot="L1" aria-label="Screen button left 1"></button>
+            <button type="button" class="side-btn" data-slot="L2" aria-label="Screen button left 2"></button>
+            <button type="button" class="side-btn" data-slot="L3" aria-label="Screen button left 3"></button>
+            <button type="button" class="side-btn" data-slot="L4" aria-label="Screen button left 4"></button>
+          </div>
+          <div class="screen-bezel">
+            <div class="screen" id="screen" aria-live="polite" aria-atomic="true"></div>
+          </div>
+          <div class="side-btns side-btns--right">
+            <button type="button" class="side-btn" data-slot="R1" aria-label="Screen button right 1"></button>
+            <button type="button" class="side-btn" data-slot="R2" aria-label="Screen button right 2"></button>
+            <button type="button" class="side-btn" data-slot="R3" aria-label="Screen button right 3"></button>
+            <button type="button" class="side-btn" data-slot="R4" aria-label="Screen button right 4"></button>
+          </div>
+        </div>
+
+        <div class="lower-row">
+          <div class="keypad" role="group" aria-label="Keypad">
+            <div class="keypad__digits">
+              <button type="button" class="key" data-key="1">1</button>
+              <button type="button" class="key" data-key="2">2</button>
+              <button type="button" class="key" data-key="3">3</button>
+              <button type="button" class="key" data-key="4">4</button>
+              <button type="button" class="key key--dot" data-key="5">5</button>
+              <button type="button" class="key" data-key="6">6</button>
+              <button type="button" class="key" data-key="7">7</button>
+              <button type="button" class="key" data-key="8">8</button>
+              <button type="button" class="key" data-key="9">9</button>
+              <span class="key key--blank" aria-hidden="true"></span>
+              <button type="button" class="key" data-key="0">0</button>
+              <span class="key key--blank" aria-hidden="true"></span>
+            </div>
+            <div class="keypad__fn">
+              <button type="button" class="key key--fn key--cancel" data-key="cancel"><span>CANCEL</span><small>Esc</small></button>
+              <button type="button" class="key key--fn key--clear" data-key="clear"><span>CLEAR</span><small>Del</small></button>
+              <button type="button" class="key key--fn key--enter" data-key="enter"><span>ENTER</span><small>↵</small></button>
+            </div>
+          </div>
+
+          <div class="slots">
+            <div class="card-slot" id="card-slot">
+              <div class="slot-pointer" id="slot-pointer" aria-hidden="true">Insert card <span>⬇</span></div>
+              <div class="card-slot__label"><span class="mini-card-icon" aria-hidden="true"></span> CARD</div>
+              <div class="card-slot__mouth">
+                <span class="slot-light" id="slot-light" aria-hidden="true"></span>
+                <span class="slot-opening"></span>
+                <div class="card-track" id="card-track">
+                  <div class="slot-card" id="slot-card" aria-hidden="true"><span></span></div>
+                </div>
+              </div>
+            </div>
+            <div class="receipt-slot">
+              <div class="card-slot__label">RECEIPT</div>
+              <div class="receipt-slot__mouth"><span class="slot-opening slot-opening--thin"></span></div>
+              <div class="receipt-track">
+                <button type="button" class="receipt" id="receipt" tabindex="-1" aria-label="Receipt"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dispenser">
+          <div class="dispenser__label">CASH <span class="dispenser__light" id="cash-light" aria-hidden="true"></span></div>
+          <div class="dispenser__mouth"><span class="slot-opening slot-opening--wide"></span></div>
+          <div class="cash-track">
+            <button type="button" class="cash" id="cash" tabindex="-1" aria-label="Your cash. Click to take it.">
+              <span class="bill"></span><span class="bill"></span><span class="bill"></span>
+              <span class="cash__tag">Click to take your cash</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="atm__base" aria-hidden="true"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>ATM Simulator · ESOF401 Final Assignment</span>
+    <span id="student-line"></span>
+    <span>Keyboard: digits · <kbd>Enter</kbd> · <kbd>Del</kbd>/<kbd>Backspace</kbd> · <kbd>Esc</kbd></span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

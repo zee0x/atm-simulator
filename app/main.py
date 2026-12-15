@@ -124,10 +124,10 @@ def create_app(config: dict | None = None) -> Flask:
                 account_id=row["account_id"])
             raise ApiError(401, "session_expired",
                            "Your session has ended because of inactivity. Please take your card.")
-        if require_pin and not row["authenticated"]:
-            raise ApiError(401, "pin_required", "Please enter your PIN first.")
         with conn():
             conn().execute("UPDATE sessions SET last_activity = ? WHERE token = ?", (now(), token))
+        if require_pin and not row["authenticated"]:
+            raise ApiError(401, "pin_required", "Please enter your PIN first.")
         return row
 
     # ---- pages ----------------------------------------------------------------
