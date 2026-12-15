@@ -4,10 +4,11 @@ API (kept small, as the assignment asks):
   POST /api/card        insert the demo card (optionally with a new 4-digit PIN) -> session token
   POST /api/verify-pin  check the PIN (max 3 attempts, counted here)
   GET  /api/account     balance + transaction history
-  POST /api/withdraw    withdraw cash ($20 min, $500 max, not above balance)
+  POST /api/withdraw    withdraw cash in TL (50-500 TL, multiples of 50, not above balance) as banknotes
   GET  /health          application status
   GET  /metrics         Prometheus metrics
 """
+import json
 import logging
 import os
 import re
@@ -21,11 +22,13 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from . import db
 from .observability import (
     ACTIVE_SESSIONS, APP_INFO, CARDS_EJECTED, CARDS_INSERTED, LATENCY, PIN_RESULTS, REQUESTS,
-    RULE_VIOLATIONS, WITHDRAWALS, WITHDRAWN_DOLLARS, log, setup_logging,
+    NOTES_DISPENSED, RULE_VIOLATIONS, WITHDRAWALS, WITHDRAWN_TL, log, setup_logging,
 )
 
-MIN_WITHDRAWAL = 20
-MAX_WITHDRAWAL = 500
+MIN_WITHDRAWAL_TL = 50
+MAX_WITHDRAWAL_TL = 500
+NOTE_STEP_TL = 50
+NOTE_MODES = ("large", "mixed")
 MAX_PIN_ATTEMPTS = 3
 PIN_RE = re.compile(r"^\d{4}$")
 VISITOR_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
@@ -41,8 +44,10 @@ class ApiError(Exception):
         self.status, self.code, self.message, self.extra = status, code, message, extra
 
 
-def money(value: float) -> str:
-    return f"${value:,.2f}".replace(".00", "")
+def tl(value: float) -> str:
+    """2000 -> '2,000 TL', 12.5 -> '12.50 TL'."""
+    text = f"{value:,.2f}".replace(".00", "")
+    return f"{text} TL"
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -123,7 +128,7 @@ def create_app(config: dict | None = None) -> Flask:
     def load_session(require_pin: bool = True):
         token = request.headers.get("X-Session-Token", "")
         row = conn().execute(
-            "SELECT s.*, a.card_last4, a.balance_cents, a.pin_hash FROM sessions s "
+            "SELECT s.*, a.card_last4, a.balance_kurus, a.pin_hash FROM sessions s "
             "JOIN accounts a ON a.id = s.account_id WHERE s.token = ?", (token,)).fetchone()
         if row is None or not row["active"]:
             raise ApiError(401, "no_session", "No card inserted. Please insert your card to start.")
@@ -238,51 +243,63 @@ def create_app(config: dict | None = None) -> Flask:
         session = load_session()
         return jsonify({
             "card_last4": session["card_last4"],
-            "balance": session["balance_cents"] / 100,
+            "currency": "TRY",
+            "balance_tl": session["balance_kurus"] / 100,
             "transactions": db.history(conn(), session["account_id"]),
         })
 
     @app.post("/api/withdraw")
     def withdraw():
         session = load_session()
-        amount = body().get("amount")
+        data = body()
+        amount = data.get("amount_tl")
         if isinstance(amount, str) and amount.strip().isdigit():
             amount = int(amount.strip())
         if isinstance(amount, float) and amount.is_integer():
             amount = int(amount)
         if not isinstance(amount, int) or isinstance(amount, bool):
-            violation("whole_dollars", session)
-            raise ApiError(400, "invalid_amount", "Please enter a whole dollar amount, for example 60.")
-        balance = session["balance_cents"] / 100
-        if amount > MAX_WITHDRAWAL:
+            violation("whole_lira", session)
+            raise ApiError(400, "invalid_amount", "Please enter a whole TL amount, for example 150.")
+        mode = data.get("notes", "large")
+        if mode not in NOTE_MODES:
+            raise ApiError(400, "invalid_notes", "Please choose Large notes or Mixed notes.")
+        balance = session["balance_kurus"] / 100
+        if amount > MAX_WITHDRAWAL_TL:
             violation("maximum", session, amount)
             raise ApiError(400, "above_maximum",
-                           "Maximum withdrawal is $500. Please enter an amount of $500 or less.")
-        if amount < MIN_WITHDRAWAL:
+                           "Maximum withdrawal is 500 TL. Please enter an amount of 500 TL or less.")
+        if amount < MIN_WITHDRAWAL_TL:
             violation("minimum", session, amount)
-            raise ApiError(400, "below_minimum", "Minimum withdrawal is $20.")
+            raise ApiError(400, "below_minimum", "Minimum withdrawal is 50 TL.")
+        if amount % NOTE_STEP_TL:
+            violation("not_multiple_of_50", session, amount)
+            raise ApiError(400, "not_multiple_of_50",
+                           "This ATM dispenses 50, 100 and 200 TL notes only. Please enter a multiple of 50.")
         if amount > balance:
             violation("insufficient_funds", session, amount)
-            raise ApiError(400, "insufficient_funds", f"Insufficient funds. Your balance is {money(balance)}.",
-                           balance=balance)
-        new_balance_cents = session["balance_cents"] - amount * 100
+            raise ApiError(400, "insufficient_funds", f"Insufficient funds. Your balance is {tl(balance)}.",
+                           balance_tl=balance)
+        notes = db.breakdown(amount, mode)
+        new_balance = session["balance_kurus"] - amount * 100
         with conn():
-            conn().execute("UPDATE accounts SET balance_cents = ? WHERE id = ?",
-                           (new_balance_cents, session["account_id"]))
+            conn().execute("UPDATE accounts SET balance_kurus = ? WHERE id = ?", (new_balance, session["account_id"]))
             conn().execute(
-                "INSERT INTO transactions (account_id, type, amount_cents, balance_after_cents, created_at) "
-                "VALUES (?, 'Withdrawal', ?, ?, ?)",
-                (session["account_id"], amount * 100, new_balance_cents, now()))
-        WITHDRAWALS.inc()
-        WITHDRAWN_DOLLARS.inc(amount)
+                "INSERT INTO transactions (account_id, type, amount_kurus, balance_after_kurus, notes, created_at) "
+                "VALUES (?, 'Withdrawal', ?, ?, ?, ?)",
+                (session["account_id"], amount * 100, new_balance, json.dumps(notes), now()))
+        WITHDRAWALS.labels(mode).inc()
+        WITHDRAWN_TL.inc(amount)
+        for item in notes:
+            NOTES_DISPENSED.labels(str(item["note"])).inc(item["count"])
         log(logger, logging.INFO, "cash withdrawn", event="withdrawal", account_id=session["account_id"],
-            amount=amount, balance_after=new_balance_cents / 100)
-        return jsonify({"ok": True, "amount": amount, "balance": new_balance_cents / 100,
-                        "timestamp": now()})
+            amount_tl=amount, balance_after_tl=new_balance / 100, note_mode=mode,
+            notes=" + ".join(f"{i['note']} TL x {i['count']}" for i in notes))
+        return jsonify({"ok": True, "currency": "TRY", "amount_tl": amount, "balance_tl": new_balance / 100,
+                        "note_mode": mode, "notes": notes, "timestamp": now()})
 
     def violation(rule: str, session, amount=None):
         RULE_VIOLATIONS.labels(rule).inc()
         log(logger, logging.WARNING, "withdrawal rejected by business rule", event="rule_violation",
-            rule=rule, amount=amount, account_id=session["account_id"])
+            rule=rule, amount_tl=amount, account_id=session["account_id"])
 
     return app
