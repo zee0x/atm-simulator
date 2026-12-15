@@ -68,8 +68,9 @@ def session(v: Visitor):
 
     v.call("GET", "/api/account")
     for _ in range(random.randint(1, 3)):
-        amount = random.choice([20, 50, 100, 200, 500, 60, 10, 750, 5000, "abc"])
-        v.call("POST", "/api/withdraw", {"amount": amount})
+        # valid TL amounts plus rule violations: below 50, above 500, not a multiple of 50, not a number
+        amount = random.choice([50, 100, 150, 200, 300, 350, 500, 20, 120, 275, 750, 5000, "abc"])
+        v.call("POST", "/api/withdraw", {"amount_tl": amount, "notes": random.choice(["large", "mixed"])})
     v.call("GET", "/api/account")
 
 
@@ -85,7 +86,7 @@ def main():
         if i % 10 == 5:  # a simulated server failure -> HTTP 500 + error log
             v = Visitor()
             v.insert_card()
-            v.call("POST", "/api/withdraw", {"amount": 100}, fault="error")
+            v.call("POST", "/api/withdraw", {"amount_tl": 100}, fault="error")
     Visitor().call("GET", "/api/account")  # no card inserted -> 401
     print("\nRequests sent:")
     for key, count in sorted(stats.items()):
