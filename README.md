@@ -10,7 +10,7 @@ Prometheus, Grafana and Loki.
 
 **Live demo:** https://atm-simulator-rr8w.onrender.com (free Render instance: the first visit after a quiet period can take about a minute to wake up, and demo data resets on each deploy)
 
-![ATM in Turkish: notes in a fan and the printed receipt](docs/screenshots/14-tr-take-cash.png)
+![ATM dispensing 300 TL with the printed receipt](docs/screenshots/atm-take-cash.png)
 
 ## Tools
 
@@ -85,7 +85,5 @@ pytest -v
 | POST | `/api/withdraw` | Withdraw cash: `{"amount_tl": 350, "notes": "large"}`, returns the note breakdown and a transaction number |
 | GET | `/health` | Health check |
 | GET | `/metrics` | Prometheus metrics |
-
-Banknote images: the app only uses low-resolution (72 dpi) copies of the 50, 100 and 200 TL notes with "SPECIMEN" printed across them, following the Central Bank of the Republic of Türkiye (TCMB) rules for reproducing banknotes.
 
 More details: [docs/architecture.md](docs/architecture.md) and [docs/configuration.md](docs/configuration.md).

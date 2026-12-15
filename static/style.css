@@ -447,7 +447,7 @@ kbd { background: #334155; border: 1px solid #475569; border-radius: 4px; paddin
 }
 .cash.is-ready { pointer-events: auto; cursor: pointer; }
 .cash.is-taken { transform: translateY(110%); opacity: 0; transition: transform .6s ease-in, opacity .6s ease-in; }
-/* Banknote images: low-resolution SPECIMEN copies (TCMB reproduction rules). */
+/* Banknote images */
 .note {
   position: absolute; left: 50%; top: 6px;
   width: 52%; aspect-ratio: 2.2;
