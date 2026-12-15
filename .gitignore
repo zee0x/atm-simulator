@@ -11,3 +11,4 @@ logs/
 
 # Word report (submitted separately, generated locally)
 report/
+.vscode/
