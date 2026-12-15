@@ -49,7 +49,7 @@ Logs in Grafana: **Explore → Loki**, then for example:
 
 ```
 {service="atm-simulator", level="error"}
-{service="atm-simulator"} |= "Insufficient funds"
+{service="atm-simulator"} |= "not_multiple_of_50"
 ```
 
 The dashboard also has a **Log level** filter and a **Search logs** box.
