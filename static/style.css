@@ -60,6 +60,10 @@ kbd { background: #334155; border: 1px solid #475569; border-radius: 4px; paddin
 .form-msg { font-size: .92rem; font-weight: 600; min-height: 1.2em; }
 .form-msg.ok { color: #166534; }
 .form-msg.err { color: #b91c1c; }
+.lang-switch { display: inline-flex; border: 2px solid #92400e; border-radius: 999px; overflow: hidden; background: #fff; }
+.lang-switch button { border: 0; background: transparent; color: #92400e; font-weight: 800; font-size: .85rem; letter-spacing: .05em; padding: 8px 12px; min-width: 44px; }
+.lang-switch button[aria-pressed="true"] { background: #92400e; color: #fff; }
+.lang-switch button:hover:not([aria-pressed="true"]) { background: #fde68a; }
 .mute-btn { border: 2px solid #92400e; background: #fff; border-radius: 50%; width: 42px; height: 42px; font-size: 1.15rem; line-height: 1; }
 
 /* ---------- Stage ---------- */
@@ -399,14 +403,24 @@ kbd { background: #334155; border: 1px solid #475569; border-radius: 4px; paddin
 
 .receipt-track { position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% - 18px); width: 62%; height: 104px; overflow: hidden; z-index: 4; pointer-events: none; }
 .receipt {
-  display: block; width: 100%; height: 100%; padding: 8px 8px; border: 0; margin: 0;
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end;
+  width: 100%; height: 100%; padding: 6px 6px; border: 0; margin: 0;
   background: repeating-linear-gradient(180deg, #fffdf5 0 15px, #f7f2e4 15px 16px);
-  color: #1f2937; font-family: Consolas, "Courier New", monospace; font-size: 10.5px; line-height: 1.35; text-align: left; white-space: pre;
+  color: #1f2937; font-family: Consolas, "Courier New", monospace; font-size: 9.5px; line-height: 13px; text-align: left; white-space: pre;
   box-shadow: 0 4px 8px rgba(0,0,0,.4);
-  transform: translateY(-100%); transition: transform 1.6s steps(14, end);
-  pointer-events: auto; cursor: default;
+  /* --fed = how much paper the printer has pushed out so far (set line by line by app.js). */
+  transform: translateY(calc(-100% + min(var(--fed, 0px), 100%)));
+  transition: transform .1s linear;
+  pointer-events: none; cursor: default; overflow: hidden;
 }
-.receipt.is-out { transform: translateY(0); }
+.receipt__text { display: block; }
+.receipt.is-done { pointer-events: auto; cursor: pointer; }
+.receipt__tag {
+  position: absolute; right: 4px; top: 4px; background: #1d4ed8; color: #fff; font: 800 10px system-ui, sans-serif;
+  padding: 2px 6px; border-radius: 999px; opacity: 0; transition: opacity .3s; box-shadow: 0 2px 5px rgba(0,0,0,.35);
+}
+.receipt.is-done .receipt__tag { opacity: 1; }
+.receipt.is-done:hover, .receipt.is-done:focus-visible { filter: brightness(1.04); outline: 2px solid #fde047; outline-offset: -2px; }
 
 /* ---------- Cash dispenser ---------- */
 .dispenser {
@@ -419,8 +433,14 @@ kbd { background: #334155; border: 1px solid #475569; border-radius: 4px; paddin
 .dispenser__label { display: flex; align-items: center; justify-content: center; gap: 10px; color: #cbd5e1; font-size: .8rem; font-weight: 800; letter-spacing: .3em; margin-bottom: 8px; }
 .dispenser__light { width: 10px; height: 10px; border-radius: 50%; background: #3f4650; }
 .dispenser__light.is-blinking { animation: cash-led .6s ease-in-out infinite; }
+/* Green light around the cash slot while notes come out and wait to be taken. */
+.dispenser__mouth.is-glowing { animation: cash-glow 1s ease-in-out infinite; }
+@keyframes cash-glow {
+  0%, 100% { box-shadow: inset 0 2px 4px rgba(0,0,0,.8), 0 0 0 2px rgba(34,197,94,.35), 0 0 6px rgba(34,197,94,.25); }
+  50% { box-shadow: inset 0 2px 4px rgba(0,0,0,.8), 0 0 0 2px #22c55e, 0 0 22px #22c55e; }
+}
 @keyframes cash-led { 50% { background: #22c55e; box-shadow: 0 0 10px #22c55e; } }
-.cash-track { position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% - 22px); width: 60%; height: 122px; overflow: hidden; z-index: 4; pointer-events: none; }
+.cash-track { position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% - 22px); width: 76%; height: 122px; overflow: hidden; z-index: 4; pointer-events: none; }
 .cash {
   position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none;
   pointer-events: none; cursor: default;
@@ -430,11 +450,12 @@ kbd { background: #334155; border: 1px solid #475569; border-radius: 4px; paddin
 /* Banknote images: low-resolution SPECIMEN copies (TCMB reproduction rules). */
 .note {
   position: absolute; left: 50%; top: 6px;
-  width: 66%; aspect-ratio: 2.2;
+  width: 52%; aspect-ratio: 2.2;
   background: #e5e7eb center / cover no-repeat;
   border-radius: 3px;
   box-shadow: 0 3px 8px rgba(0,0,0,.45);
-  transform: translate(calc(-50% + var(--x, 0px)), -115%);
+  transform: translate(-50%, -115%);
+  transform-origin: 50% -30%; /* pivot just inside the slot, so the notes open like a fan */
 }
 .cash.is-ready:hover .note:last-of-type { filter: brightness(1.08); }
 .cash__tag { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); background: #fde047; color: #111827; font-weight: 800; font-size: .78rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); opacity: 0; transition: opacity .3s; z-index: 2; }
@@ -465,7 +486,9 @@ kbd { background: #334155; border: 1px solid #475569; border-radius: 4px; paddin
   .demo-bar { font-size: .92rem; padding: 8px 12px; }
   .lower-row { grid-template-columns: 1fr; }
   .slots { grid-template-columns: 1fr 1fr; }
-  .receipt-track { height: 90px; }
+  .receipt-track { height: 90px; width: 88%; }
+  .receipt { font-size: 7px; line-height: 9.5px; padding: 4px; }
+  .receipt__tag { font-size: 8.5px; }
   .stage { padding-top: 18px; gap: 18px; }
   .screen-bezel { aspect-ratio: 4 / 3.4; }
 }

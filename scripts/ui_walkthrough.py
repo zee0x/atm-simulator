@@ -120,6 +120,36 @@ def run(viewport, prefix):
         page.keyboard.type("5678")
         page.keyboard.press("Enter")
         expect(page.locator(".scr-title")).to_have_text("Main menu")
+
+        # Turkish: the language switch redraws the current screen, then a full withdrawal in Turkish.
+        page.click('.lang-switch [data-lang="tr"]')
+        expect(page.locator(".scr-title")).to_have_text("Ana menü")
+        expect(page.locator('.key[data-key="enter"] span')).to_have_text("ONAY")
+        page.click('.side-btn[data-slot="L2"]')
+        expect(page.locator(".scr-title")).to_have_text("Para Çekme")
+        page.click('.side-btn[data-slot="R1"]')  # 300 TL
+        expect(page.locator(".scr-title")).to_have_text("300 ₺ — banknot seçiniz")
+        page.click('.side-btn[data-slot="R4"]')  # mixed notes
+        expect(page.locator("#note-count")).to_contain_text("Banknotlarınız sayılıyor", timeout=5000)
+        expect(page.locator(".scr-title")).to_have_text("Lütfen paranızı alınız", timeout=15000)
+        expect(page.locator("#cash .note")).to_have_count(4)
+        expect(page.locator("#cash-mouth")).to_have_class("dispenser__mouth is-glowing")
+        expect(page.locator("#receipt")).to_have_class("receipt is-printing is-done", timeout=5000)
+        expect(page.locator("#receipt-text")).to_contain_text("İYİ GÜNLER")
+        expect(page.locator("#receipt-text")).to_contain_text("300,00 TL")
+        page.wait_for_timeout(900)
+        shot(page, f"{prefix}14-tr-take-cash")
+        page.click("#cash")
+        expect(page.locator(".scr-title")).to_have_text("Lütfen kartınızı alınız", timeout=5000)
+        expect(page.locator(".scr-title")).to_have_text("Demo Bank'a hoş geldiniz", timeout=8000)
+        with page.expect_download() as dl:
+            page.click("#receipt")  # the receipt stays out until the next card and can be saved
+        assert dl.value.suggested_filename.startswith("demo-bank-receipt-")
+        if not prefix:
+            dl.value.save_as(os.path.join(OUT, "15-receipt.png"))
+            print("saved 15-receipt")
+        page.click('.lang-switch [data-lang="en"]')
+        expect(page.locator(".scr-title")).to_have_text("Welcome to Demo Bank")
         browser.close()
         if errors:
             raise SystemExit(f"Browser errors: {errors}")

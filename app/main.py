@@ -283,7 +283,7 @@ def create_app(config: dict | None = None) -> Flask:
         new_balance = session["balance_kurus"] - amount * 100
         with conn():
             conn().execute("UPDATE accounts SET balance_kurus = ? WHERE id = ?", (new_balance, session["account_id"]))
-            conn().execute(
+            cur = conn().execute(
                 "INSERT INTO transactions (account_id, type, amount_kurus, balance_after_kurus, notes, created_at) "
                 "VALUES (?, 'Withdrawal', ?, ?, ?, ?)",
                 (session["account_id"], amount * 100, new_balance, json.dumps(notes), now()))
@@ -295,7 +295,8 @@ def create_app(config: dict | None = None) -> Flask:
             amount_tl=amount, balance_after_tl=new_balance / 100, note_mode=mode,
             notes=" + ".join(f"{i['note']} TL x {i['count']}" for i in notes))
         return jsonify({"ok": True, "currency": "TRY", "amount_tl": amount, "balance_tl": new_balance / 100,
-                        "note_mode": mode, "notes": notes, "timestamp": now()})
+                        "note_mode": mode, "notes": notes, "transaction_id": cur.lastrowid,
+                        "timestamp": now()})
 
     def violation(rule: str, session, amount=None):
         RULE_VIOLATIONS.labels(rule).inc()
