@@ -1,0 +1,10 @@
+# Instructor's assignment file - do not publish
+docs/requirements.pdf
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+logs/
+*.db
+.env
