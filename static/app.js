@@ -7,7 +7,7 @@
   const MAX = 500; // TL
   const STEP = 50; // the dispenser holds 50, 100 and 200 TL notes
   const QUICK = [50, 100, 200, 300, 500];
-  const NOTE_IMG = (n) => `/static/images/banknote-${n}tl-specimen.jpg`;
+  const NOTE_IMG = (n) => `/static/images/banknote-${n}tl.jpg`;
   const DEFAULT_PIN = "1234";
 
   /* ------------------------------------------------------ language (EN / TR) */
