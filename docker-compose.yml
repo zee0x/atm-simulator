@@ -1,0 +1,84 @@
+# Starts the ATM app together with the monitoring and logging tools:
+#   app (8000) -> Prometheus (9090) scrapes /metrics -> Grafana (3000) dashboards
+#   app log file -> Grafana Alloy (12345) -> Loki (3100) -> Grafana
+name: atm-simulator
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: local
+    image: atm-simulator:local
+    ports:
+      - "8000:8000"
+    environment:
+      STUDENT_NAME: ${STUDENT_NAME:-Student Name}
+      STUDENT_ID: ${STUDENT_ID:-000000000}
+      LOG_FILE: /var/log/atm/app.log
+      ALLOW_FAULT_INJECTION: "true"   # lets scripts/generate_traffic.py create slow requests and 500 errors
+    volumes:
+      - atm-data:/app/data
+      - atm-logs:/var/log/atm
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.5.3
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.10.0
+    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - atm-logs:/var/log/atm:ro
+    ports:
+      - "12345:12345"
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/atm-simulator.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    restart: unless-stopped
+
+volumes:
+  atm-data:
+  atm-logs:
+  prometheus-data:
+  loki-data:
+  grafana-data:

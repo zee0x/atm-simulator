@@ -1,0 +1,33 @@
+groups:
+  - name: atm-simulator
+    rules:
+      - alert: AtmAppDown
+        expr: up{job="atm-simulator"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "ATM simulator is not responding to Prometheus scrapes"
+
+      - alert: AtmServerErrors
+        expr: sum(rate(atm_http_requests_total{status=~"5.."}[1m])) > 0
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "ATM simulator is returning HTTP 5xx errors"
+
+      - alert: AtmManyPinFailures
+        expr: sum(increase(atm_pin_attempts_total{result="incorrect"}[5m])) > 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 10 incorrect PIN attempts in 5 minutes (possible guessing)"
+
+      - alert: AtmSlowResponses
+        expr: histogram_quantile(0.95, sum by (le) (rate(atm_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "95th percentile response time is above 1 second"

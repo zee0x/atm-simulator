@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s        # how often Prometheus pulls metrics from the targets
+  evaluation_interval: 15s   # how often alert rules are checked
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: atm-simulator
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["app:8000"]   # docker compose service name + port
+        labels:
+          service: atm-simulator
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

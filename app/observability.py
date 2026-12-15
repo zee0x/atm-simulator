@@ -5,7 +5,9 @@ import os
 import sys
 from datetime import datetime, timezone
 
-from prometheus_client import Counter, Gauge, Histogram
+from logging.handlers import RotatingFileHandler
+
+from prometheus_client import Counter, Gauge, Histogram, Info
 
 SERVICE = "atm-simulator"
 
@@ -59,7 +61,7 @@ def setup_logging() -> logging.Logger:
     log_file = os.environ.get("LOG_FILE")
     if log_file:  # In docker compose, Grafana Alloy tails this file and ships it to Loki.
         os.makedirs(os.path.dirname(log_file) or ".", exist_ok=True)
-        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler = RotatingFileHandler(log_file, maxBytes=5_000_000, backupCount=3, encoding="utf-8")
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
     return logger
@@ -81,4 +83,5 @@ CARDS_EJECTED = Counter("atm_cards_ejected_total", "Cards ejected by the server"
 WITHDRAWALS = Counter("atm_withdrawals_total", "Successful withdrawals")
 WITHDRAWN_DOLLARS = Counter("atm_withdrawn_dollars_total", "Total cash withdrawn in dollars")
 RULE_VIOLATIONS = Counter("atm_rule_violations_total", "Rejected withdrawals", ["rule"])
+APP_INFO = Info("atm_app", "Application build and owner information")
 ACTIVE_SESSIONS = Gauge("atm_active_sessions", "Card sessions active in the last 2 minutes")

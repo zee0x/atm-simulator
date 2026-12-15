@@ -1,0 +1,49 @@
+// Grafana Alloy: tail the ATM app's JSON log file and push every line to Loki.
+
+// 1. Find the log files written by the app (shared docker volume, mounted read-only).
+local.file_match "atm_logs" {
+  path_targets = [{
+    "__path__" = "/var/log/atm/*.log",
+    "service"  = "atm-simulator",
+    "job"      = "atm",
+  }]
+}
+
+// 2. Read new lines as they are written.
+loki.source.file "atm_logs" {
+  targets    = local.file_match.atm_logs.targets
+  forward_to = [loki.process.atm_json.receiver]
+}
+
+// 3. Parse the JSON line; turn "level" into a Loki label so we can filter by it.
+loki.process "atm_json" {
+  stage.json {
+    expressions = {
+      level = "level",
+      event = "event",
+      ts    = "timestamp",
+    }
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  stage.structured_metadata {
+    values = { event = "" }
+  }
+
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339Nano"
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+// 4. Send to Loki.
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

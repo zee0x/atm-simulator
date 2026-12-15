@@ -16,10 +16,11 @@ import time
 
 from flask import Flask, g, jsonify, request, send_from_directory
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import db
 from .observability import (
-    ACTIVE_SESSIONS, CARDS_EJECTED, CARDS_INSERTED, LATENCY, PIN_RESULTS, REQUESTS,
+    ACTIVE_SESSIONS, APP_INFO, CARDS_EJECTED, CARDS_INSERTED, LATENCY, PIN_RESULTS, REQUESTS,
     RULE_VIOLATIONS, WITHDRAWALS, WITHDRAWN_DOLLARS, log, setup_logging,
 )
 
@@ -29,6 +30,8 @@ MAX_PIN_ATTEMPTS = 3
 PIN_RE = re.compile(r"^\d{4}$")
 VISITOR_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
 VISITOR_COOKIE = "atm_visitor"
+# Render sets RENDER_GIT_COMMIT; the Docker build sets APP_VERSION.
+VERSION = os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("APP_VERSION", "dev")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 
 
@@ -51,8 +54,16 @@ def create_app(config: dict | None = None) -> Flask:
         CLOCK=time.time,
     )
     app.config.update(config or {})
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # behind Render's HTTPS proxy
     logger = setup_logging()
+    APP_INFO.info({
+        "version": VERSION,
+        "student": os.environ.get("STUDENT_NAME", "unknown"),
+        "student_id": os.environ.get("STUDENT_ID", "unknown"),
+    })
     db.init_db(app.config["DATABASE"])
+    log(logger, logging.INFO, "ATM simulator started", event="startup",
+        session_timeout=app.config["SESSION_TIMEOUT"], fault_injection=app.config["ALLOW_FAULT_INJECTION"])
 
     def now() -> float:
         return app.config["CLOCK"]()
@@ -150,7 +161,7 @@ def create_app(config: dict | None = None) -> Flask:
         return jsonify({
             "status": status, "service": "atm-simulator", "database": database,
             "student": os.environ.get("STUDENT_NAME", ""), "student_id": os.environ.get("STUDENT_ID", ""),
-            "version": os.environ.get("APP_VERSION", "dev"),
+            "version": VERSION,
         }), 200 if status == "ok" else 503
 
     @app.get("/metrics")
