@@ -59,22 +59,30 @@ def run(viewport, prefix):
         page.click('.side-btn[data-slot="R3"]')  # other amount
         type_digits(page, "750")
         page.click('.key[data-key="enter"]')
-        expect(page.locator(".msg-error")).to_contain_text("Maximum withdrawal is $500")
-        shot(page, f"{prefix}07-over-max")
+        expect(page.locator(".msg-error")).to_contain_text("Maximum withdrawal is 500 TL")
         page.click('.key[data-key="clear"]')
-        type_digits(page, "10")
+        type_digits(page, "120")
         page.click('.key[data-key="enter"]')
-        expect(page.locator(".msg-error")).to_contain_text("Minimum withdrawal is $20")
-        page.click('.side-btn[data-slot="L4"]')  # back
-
-        page.click('.side-btn[data-slot="L3"]')  # $100
-        expect(page.locator(".scr-title")).to_have_text("Please take your cash", timeout=8000)
-        page.wait_for_timeout(1700)
-        shot(page, f"{prefix}08-take-cash")
+        expect(page.locator(".msg-error")).to_contain_text("Please enter a multiple of 50")
+        shot(page, f"{prefix}07-not-multiple")
+        page.click('.key[data-key="clear"]')
+        type_digits(page, "20")
+        page.click('.key[data-key="enter"]')
+        expect(page.locator(".msg-error")).to_contain_text("Minimum withdrawal is 50 TL")
+        page.click('.key[data-key="clear"]')
+        type_digits(page, "350")
+        page.click('.key[data-key="enter"]')
+        expect(page.locator(".scr-title")).to_have_text("350 ₺ — choose your notes")
+        shot(page, f"{prefix}08-note-choice")
+        page.click('.side-btn[data-slot="L4"]')  # large notes
+        expect(page.locator(".scr-title")).to_have_text("Please take your cash", timeout=12000)
+        expect(page.locator("#cash .note")).to_have_count(3)
+        page.wait_for_timeout(900)
+        shot(page, f"{prefix}09-take-cash")
         page.click("#cash")
         expect(page.locator(".scr-title")).to_have_text("Please take your card", timeout=5000)
         page.wait_for_timeout(500)
-        shot(page, f"{prefix}09-take-card")
+        shot(page, f"{prefix}10-take-card")
         expect(page.locator(".scr-title")).to_have_text("Welcome to Demo Bank", timeout=8000)
 
         # History shows the new withdrawal.
@@ -86,8 +94,9 @@ def run(viewport, prefix):
         page.click('.side-btn[data-slot="R1"]')
         expect(page.locator(".scr-title")).to_have_text("Transaction History")
         expect(page.locator(".history tbody tr").first).to_contain_text("Withdrawal")
-        expect(page.locator(".history tbody tr").first).to_contain_text("$100.00")
-        shot(page, f"{prefix}10-history")
+        expect(page.locator(".history tbody tr").first).to_contain_text("350.00 ₺")
+        expect(page.locator(".history tbody tr").first).to_contain_text("200 ₺ × 1 · 100 ₺ × 1 · 50 ₺ × 1")
+        shot(page, f"{prefix}11-history")
         page.click('.side-btn[data-slot="R4"]')  # main menu
         page.click('.side-btn[data-slot="R4"]')  # exit
         expect(page.locator(".scr-title")).to_have_text("Welcome to Demo Bank", timeout=8000)
@@ -96,7 +105,7 @@ def run(viewport, prefix):
         page.fill("#custom-pin", "5678")
         page.click("#pin-save")
         expect(page.locator("#bar-pin")).to_have_text("5678")
-        shot(page, f"{prefix}11-custom-pin")
+        shot(page, f"{prefix}12-custom-pin")
         page.click("#demo-card")
         expect(page.locator(".scr-title")).to_have_text("Enter your PIN", timeout=5000)
         for _ in range(3):
@@ -104,7 +113,7 @@ def run(viewport, prefix):
             page.keyboard.press("Enter")
             page.wait_for_timeout(400)
         expect(page.locator(".msg-error")).to_contain_text("PIN limit reached")
-        shot(page, f"{prefix}12-pin-limit")
+        shot(page, f"{prefix}13-pin-limit")
         expect(page.locator(".scr-title")).to_have_text("Welcome to Demo Bank", timeout=10000)
         page.click("#demo-card")
         expect(page.locator(".scr-title")).to_have_text("Enter your PIN", timeout=5000)

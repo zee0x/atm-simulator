@@ -3,9 +3,12 @@
 (() => {
   "use strict";
 
-  const MIN = 20;
-  const MAX = 500;
-  const QUICK = [20, 50, 100, 200, 500];
+  const MIN = 50; // TL
+  const MAX = 500; // TL
+  const STEP = 50; // the dispenser holds 50, 100 and 200 TL notes
+  const QUICK = [50, 100, 200, 300, 500];
+  const NOTE_IMG = (n) => `/static/images/banknote-${n}tl-specimen.jpg`;
+  const RULES_HTML = '<p class="rules">Minimum 50 ₺ — Maximum 500 ₺ per withdrawal<br><span>Multiples of 50 ₺ only · notes: 50, 100 and 200 ₺</span></p>';
   const DEFAULT_PIN = "1234";
   const WARN_AT = 30; // seconds before timeout to ask "Are you still there?"
   const TOUCH_EVERY = 20000; // ms between server keep-alive calls while the user is active
@@ -45,8 +48,25 @@
     onCashTaken: null,
   };
 
-  const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-  const money = (n) => fmt.format(n);
+  // Turkish lira: "2,000.00 ₺" for balances, "350 ₺" for whole amounts.
+  const money = (n) => `${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
+  const lira = (n) => `${Number(n).toLocaleString("en-US")} ₺`;
+  const notesText = (notes) => notes.map((x) => `${x.note} ₺ × ${x.count}`).join(" · ");
+  /** Same split as the server (app/db.py): large = largest notes first; mixed = no 200s, two 50s. */
+  function breakdown(amount, mode = "large") {
+    const counts = {};
+    let rest = amount;
+    let notes = [200, 100, 50];
+    if (mode === "mixed") {
+      if (rest >= 100) { counts[50] = 2; rest -= 100; }
+      notes = [100, 50];
+    }
+    for (const n of notes) {
+      const c = Math.floor(rest / n);
+      if (c) { counts[n] = (counts[n] || 0) + c; rest -= c * n; }
+    }
+    return [200, 100, 50].filter((n) => counts[n]).map((n) => ({ note: n, count: counts[n] }));
+  }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -257,8 +277,8 @@
       title: "Balance Inquiry",
       layout: "top",
       body: `<p class="scr-sub">Available balance on card •••• ${esc(acc.card_last4)}</p>
-             <p class="scr-big">${money(acc.balance)}</p>
-             <p class="scr-sub">You can withdraw between $20 and $500 per transaction.</p>`,
+             <p class="scr-big">${money(acc.balance_tl)}</p>
+             <p class="scr-sub">You can withdraw 50–500 ₺ per transaction, in multiples of 50 ₺.</p>`,
       options: {
         L4: { label: "Withdraw Cash", action: () => withdrawScreen() },
         R4: { label: "Main menu", action: () => menuScreen() },
@@ -275,9 +295,10 @@
       const when = d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
       const out = t.type === "Withdrawal";
       const isNew = state.lastWithdrawal && i === 0 && Math.abs(t.timestamp - state.lastWithdrawal) < 2;
-      return `<tr${isNew ? ' class="is-new"' : ""}><td>${esc(when)}</td><td>${esc(t.type)}</td>
-              <td class="num ${out ? "neg" : "pos"}">${out ? "−" : "+"}${money(t.amount)}</td>
-              <td class="num">${money(t.balance_after)}</td></tr>`;
+      const notes = t.notes && t.notes.length ? `<small class="notes-line">${esc(notesText(t.notes))}</small>` : "";
+      return `<tr${isNew ? ' class="is-new"' : ""}><td>${esc(when)}</td><td>${esc(t.type)}${notes}</td>
+              <td class="num ${out ? "neg" : "pos"}">${out ? "−" : "+"}${money(t.amount_tl)}</td>
+              <td class="num">${money(t.balance_after_tl)}</td></tr>`;
     }).join("");
     render({
       title: "Transaction History",
@@ -296,7 +317,7 @@
   }
 
   function amountOption(amount) {
-    return { label: money(amount).replace(".00", ""), action: () => submitWithdrawal(amount) };
+    return { label: lira(amount), action: () => submitWithdrawal(amount) };
   }
 
   async function withdrawScreen(message) {
@@ -307,8 +328,8 @@
     render({
       title: "Withdraw Cash",
       layout: "center",
-      body: `<p class="rules">Minimum $20 — Maximum $500 per withdrawal</p>
-             <p class="scr-sub">Balance: <strong>${money(state.account.balance)}</strong></p>
+      body: `${RULES_HTML}
+             <p class="scr-sub">Balance: <strong>${money(state.account.balance_tl)}</strong></p>
              ${message ? `<p class="msg msg-error shake" role="alert">${esc(message)}</p>` : '<p class="scr-sub">Choose an amount.</p>'}`,
       options: {
         L1: amountOption(QUICK[0]), L2: amountOption(QUICK[1]), L3: amountOption(QUICK[2]),
@@ -326,9 +347,9 @@
       title: "Enter amount",
       input: "amount",
       layout: "top",
-      body: `<p class="rules">Minimum $20 — Maximum $500 per withdrawal</p>
+      body: `${RULES_HTML}
              <div class="amount-display" id="amount-display" aria-live="polite"></div>
-             ${message ? `<p class="msg msg-error shake" role="alert">${esc(message)}</p>` : '<p class="scr-sub">Type the amount in whole dollars, then press <strong>ENTER</strong>. <strong>CLEAR</strong> erases it.</p>'}`,
+             ${message ? `<p class="msg msg-error shake" role="alert">${esc(message)}</p>` : '<p class="scr-sub">Type a multiple of 50 ₺, then press <strong>ENTER</strong>. <strong>CLEAR</strong> erases it.</p>'}`,
       options: {
         L4: { label: "Back", action: () => withdrawScreen() },
         R4: { label: "Confirm amount", kind: "ok", action: () => submitAmount() },
@@ -338,7 +359,7 @@
   }
   function drawAmount() {
     const el = $("#amount-display");
-    if (el) el.innerHTML = `$${esc(state.buffer || "")}<span class="caret"></span>`;
+    if (el) el.innerHTML = `${esc(state.buffer || "")}<span class="caret"></span> ₺`;
   }
 
   function loadingScreen(text) {
@@ -423,48 +444,103 @@
   function submitAmount() {
     if (!state.buffer) {
       sound.error();
-      otherAmountScreen("Please type an amount first, for example 60.");
+      otherAmountScreen("Please type an amount first, for example 150.");
       return;
     }
     submitWithdrawal(parseInt(state.buffer, 10), true);
   }
 
-  async function submitWithdrawal(amount, fromOther = false) {
+  function submitWithdrawal(amount, fromOther = false) {
     const retry = (msg) => { sound.error(); fromOther ? otherAmountScreen(msg) : withdrawScreen(msg); };
     // Instant client-side feedback; the server checks the same rules again.
-    if (amount > MAX) return retry("Maximum withdrawal is $500. Please enter an amount of $500 or less.");
-    if (amount < MIN) return retry("Minimum withdrawal is $20. Please choose $20 or more.");
-    if (state.account && amount > state.account.balance) {
-      return retry(`Insufficient funds. Your balance is ${money(state.account.balance)}. Please choose a smaller amount.`);
+    if (amount > MAX) return retry("Maximum withdrawal is 500 TL. Please enter an amount of 500 TL or less.");
+    if (amount < MIN) return retry("Minimum withdrawal is 50 TL. Please choose 50 TL or more.");
+    if (amount % STEP) return retry("This ATM dispenses 50, 100 and 200 TL notes only. Please enter a multiple of 50.");
+    if (state.account && amount > state.account.balance_tl) {
+      return retry(`Insufficient funds. Your balance is ${money(state.account.balance_tl)}. Please choose a smaller amount.`);
     }
-    loadingScreen(`Processing your withdrawal of ${money(amount)}…`);
+    const large = breakdown(amount, "large");
+    const mixed = breakdown(amount, "mixed");
+    if (notesText(large) === notesText(mixed)) return withdraw(amount, "large", fromOther);
+    noteChoiceScreen(amount, large, mixed, fromOther);
+  }
+
+  function noteChoiceScreen(amount, large, mixed, fromOther) {
+    const preview = (notes) => notes.map((x) =>
+      `<span class="note-chip"><img src="${NOTE_IMG(x.note)}" alt="">${x.note} ₺ × ${x.count}</span>`).join("");
+    render({
+      title: `${lira(amount)} — choose your notes`,
+      layout: "mid",
+      body: `<div class="note-options">
+               <div class="note-option"><strong>◀ Large notes</strong><div>${preview(large)}</div></div>
+               <div class="note-option"><strong>Mixed notes ▶</strong><div>${preview(mixed)}</div></div>
+             </div>`,
+      options: {
+        L1: { label: "Back", action: () => (fromOther ? otherAmountScreen() : withdrawScreen()) },
+        R1: { label: "Exit — take card", kind: "danger", action: () => exitSession() },
+        L4: { label: "Large notes", kind: "ok", action: () => withdraw(amount, "large", fromOther) },
+        R4: { label: "Mixed notes", kind: "ok", action: () => withdraw(amount, "mixed", fromOther) },
+      },
+    });
+  }
+
+  async function withdraw(amount, mode, fromOther) {
+    const retry = (msg) => { sound.error(); fromOther ? otherAmountScreen(msg) : withdrawScreen(msg); };
+    loadingScreen(`Processing your withdrawal of ${lira(amount)}…`);
     state.busy = true;
-    const r = await api("POST", "/api/withdraw", { amount });
+    const r = await api("POST", "/api/withdraw", { amount_tl: amount, notes: mode });
     state.busy = false;
     if (r.status === 400) {
-      if (typeof r.data.balance === "number" && state.account) state.account.balance = r.data.balance;
+      if (typeof r.data.balance_tl === "number" && state.account) state.account.balance_tl = r.data.balance_tl;
       return retry(`${r.data.message} Please try again.`);
     }
     if (r.status !== 200) return handleFailure(r);
-    state.account.balance = r.data.balance;
+    state.account.balance_tl = r.data.balance_tl;
     state.lastWithdrawal = r.data.timestamp;
-    await dispense(amount, r.data.balance, r.data.timestamp);
+    await dispense(r.data);
   }
 
-  async function dispense(amount, balance, timestamp) {
+  async function dispense({ amount_tl: amount, balance_tl: balance, notes, timestamp }) {
     state.busy = true;
-    render({ title: "Dispensing cash", body: `<div class="spinner" aria-hidden="true"></div><p class="scr-text">Counting your cash…</p>` });
+    const sequence = notes.flatMap((x) => Array(x.count).fill(x.note)); // largest notes first
+    const progress = () => `<p class="scr-text">Dispensing <strong>${lira(amount)}</strong></p>
+      <p class="notes-summary">${esc(notesText(notes))}</p>`;
+    render({ title: "Dispensing cash", body: `<div class="spinner" aria-hidden="true"></div>${progress()}
+      <p class="scr-sub" id="note-count">Counting your notes…</p>` });
     sound.motor();
-    await wait(1300);
-    printReceipt(amount, balance, timestamp);
-    cashEl.classList.remove("is-taken");
-    cashEl.classList.add("is-out");
+    cashEl.classList.remove("is-taken", "is-ready");
+    cashEl.querySelectorAll(".note").forEach((n) => n.remove());
+    await wait(900);
+    for (let i = 0; i < sequence.length; i++) {
+      const note = document.createElement("span");
+      note.className = "note";
+      note.style.backgroundImage = `url(${NOTE_IMG(sequence[i])})`;
+      const offset = (i - (sequence.length - 1) / 2) * 7;
+      const tilt = ((i % 3) - 1) * 1.6;
+      note.style.setProperty("--x", `${offset}px`);
+      note.style.setProperty("--y", `${i * 2}px`);
+      note.style.setProperty("--r", `${tilt}deg`);
+      cashEl.insertBefore(note, cashEl.querySelector(".cash__tag"));
+      note.animate(
+        [{ transform: `translate(calc(-50% + ${offset}px), -115%) rotate(0deg)` },
+         { transform: `translate(calc(-50% + ${offset}px), ${i * 2}px) rotate(${tilt}deg)` }],
+        { duration: reducedMotion ? 1 : 520, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+      sound.tone(620 + (i % 2) * 90, 0.05, 0, "square", 0.035);
+      const counter = $("#note-count");
+      if (counter) counter.textContent = `Note ${i + 1} of ${sequence.length}: ${sequence[i]} ₺`;
+      await wait(430);
+    }
+    await wait(350);
+    printReceipt(amount, balance, timestamp, notes);
+    cashEl.classList.add("is-ready");
     cashEl.tabIndex = 0;
+    cashEl.setAttribute("aria-label", `Your cash: ${notesText(notes)}. Click to take it.`);
     cashLight.classList.add("is-blinking");
     sound.alert();
     render({
       title: "Please take your cash",
-      body: `<p class="msg msg-success">${money(amount)} withdrawn successfully. New balance: ${money(balance)}.</p>
+      body: `<p class="msg msg-success">${lira(amount)} withdrawn successfully. New balance: ${money(balance)}.</p>
+             <p class="notes-summary">${esc(notesText(notes))}</p>
              <p class="scr-text"><strong>Please take your cash</strong> from the dispenser below.</p>
              <div class="big-arrow" aria-hidden="true">⬇</div>`,
     });
@@ -472,24 +548,28 @@
     state.onCashTaken = async () => {
       state.onCashTaken = null;
       cashEl.classList.add("is-taken");
-      cashEl.classList.remove("is-out");
+      cashEl.classList.remove("is-ready");
       cashEl.tabIndex = -1;
       cashLight.classList.remove("is-blinking");
       sound.ok();
-      await wait(500);
+      await wait(650);
+      cashEl.querySelectorAll(".note").forEach((n) => n.remove());
+      cashEl.classList.remove("is-taken");
       await finishSession("Thank you for using Demo Bank. Your receipt is in the receipt slot.");
     };
     setTimeout(() => cashEl.focus({ preventScroll: true }), 400);
   }
 
-  function printReceipt(amount, balance, timestamp) {
+  function printReceipt(amount, balance, timestamp, notes) {
     const d = new Date(timestamp * 1000);
-    const line = "-".repeat(22);
+    const line = "-".repeat(24);
+    const row = (label, value) => label + value.padStart(24 - label.length);
     receiptEl.textContent = [
-      "     DEMO BANK ATM", line,
-      d.toLocaleDateString("en-US"), d.toLocaleTimeString("en-US"),
-      `CARD   **** 7421`, `WITHDRAWAL ${money(amount).padStart(11)}`,
-      `BALANCE    ${money(balance).padStart(11)}`, line, "  THANK YOU",
+      "      DEMO BANK ATM", line,
+      d.toLocaleDateString("en-GB"), d.toLocaleTimeString("en-GB"),
+      row("CARD", "**** 7421"), row("WITHDRAWAL", `${amount.toFixed(2)} TL`),
+      ...notes.map((x) => row(`  ${x.note} TL x ${x.count}`, `${(x.note * x.count).toFixed(2)}`)),
+      row("BALANCE", `${balance.toFixed(2)} TL`), line, "       THANK YOU",
     ].join("\n");
     receiptEl.classList.add("is-out");
   }
@@ -533,8 +613,9 @@
   }
 
   function retractCash() {
-    if (cashEl.classList.contains("is-out")) {
-      cashEl.classList.remove("is-out");
+    if (cashEl.querySelector(".note")) {
+      cashEl.querySelectorAll(".note").forEach((n) => n.remove());
+      cashEl.classList.remove("is-ready", "is-taken");
       cashLight.classList.remove("is-blinking");
       state.onCashTaken = null;
     }
@@ -637,7 +718,7 @@
     if (!state.input) { sound.key(); if (key === "enter" && state.options.R4) pressOption("R4"); return; }
     sound.key();
     if (/^\d$/.test(key)) {
-      const limit = 4; // PIN digits / up to $9,999 so the user sees the $500 rule message
+      const limit = 4; // PIN digits / up to 9,999 TL so the user sees the 500 TL rule message
       if (state.buffer.length < limit && !(state.input === "amount" && state.buffer === "" && key === "0")) state.buffer += key;
     } else if (key === "clear") {
       state.buffer = "";

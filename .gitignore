@@ -16,3 +16,8 @@ report/
 # Local working notes
 CLAUDE.md
 .claude/
+
+# Original banknote photos - never commit (only the low-res SPECIMEN versions are published)
+*-original.jpg
+*-original.jpeg
+*-original.png

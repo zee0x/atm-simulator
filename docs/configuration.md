@@ -40,7 +40,7 @@ The most important lines of every configuration file, in plain words.
 ### App side (`app/observability.py`)
 `prometheus_client` exposes `/metrics`: `atm_http_requests_total{method,endpoint,status}` (request count),
 `atm_http_request_duration_seconds` (histogram → response time), plus business metrics
-(`atm_withdrawals_total`, `atm_withdrawn_dollars_total`, `atm_pin_attempts_total{result}`,
+(`atm_withdrawals_total{notes}`, `atm_withdrawn_tl_total`, `atm_notes_dispensed_total{denomination_tl}`, `atm_pin_attempts_total{result}`,
 `atm_cards_ejected_total{reason}`, `atm_rule_violations_total{rule}`, `atm_active_sessions`, `atm_app_info`).
 
 ### `monitoring/prometheus/prometheus.yml`
@@ -59,7 +59,7 @@ The most important lines of every configuration file, in plain words.
 |---|---|
 | `provisioning/datasources/datasources.yml` | Creates the Prometheus (`uid: prometheus`, default) and Loki (`uid: loki`) data sources automatically. |
 | `provisioning/dashboards/dashboards.yml` | Loads every JSON file in `/var/lib/grafana/dashboards` into the "ATM Simulator" folder. |
-| `dashboards/atm-simulator.json` | 14 panels. Key queries: request rate `sum by (endpoint)(rate(atm_http_requests_total[1m]))`; response time `histogram_quantile(0.95, sum by (le, endpoint)(rate(atm_http_request_duration_seconds_bucket[2m])))`; status codes; PIN failures; rule violations; firing alerts; and Loki panels. |
+| `dashboards/atm-simulator.json` | 15 panels. Key queries: request rate `sum by (endpoint)(rate(atm_http_requests_total[1m]))`; response time `histogram_quantile(0.95, sum by (le, endpoint)(rate(atm_http_request_duration_seconds_bucket[2m])))`; status codes; PIN failures; rule violations (including `not_multiple_of_50`); banknotes dispensed by denomination; firing alerts; and Loki panels. |
 
 ## 4. Logging (bonus tool) — Grafana Loki + Grafana Alloy
 
@@ -87,7 +87,7 @@ filesystem (`schema: v13`), with 7-day retention handled by the compactor.
 In Grafana → Explore → Loki, or the dashboard's logs panel (variables **Log level** and **Search logs**):
 ```logql
 {service="atm-simulator", level="error"}                       # filter by level
-{service="atm-simulator"} |= "Insufficient"                    # text search
+{service="atm-simulator"} |= "multiple of 50"                  # text search
 {service="atm-simulator", level="warning"} | json | event="card_ejected"
 sum by (level) (count_over_time({service="atm-simulator"}[5m])) # log volume by level
 ```

@@ -2,15 +2,15 @@
 
 [![CI/CD](https://github.com/zee0x/atm-simulator/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/zee0x/atm-simulator/actions/workflows/ci-cd.yml)
 
-A small web app that works like an ATM: insert a demo card, enter the PIN, check the balance, withdraw cash and see the
-transaction history. Backend: Python (Flask + SQLite). Frontend: HTML, CSS and JavaScript.
+A small web app that works like an ATM in Türkiye: insert a demo card, enter the PIN, check the balance, withdraw
+Turkish lira (₺) in 50, 100 and 200 TL notes and see the transaction history. Backend: Python (Flask + SQLite). Frontend: HTML, CSS and JavaScript.
 
 The project is packaged with Docker, built and deployed by a GitHub Actions pipeline, and monitored with
 Prometheus, Grafana and Loki.
 
 **Live demo:** https://atm-simulator-rr8w.onrender.com (free Render instance: the first visit after a quiet period can take about a minute to wake up, and demo data resets on each deploy)
 
-![ATM](docs/screenshots/04-menu.png)
+![ATM dispensing 350 TL](docs/screenshots/09-take-cash.png)
 
 ## Tools
 
@@ -68,7 +68,9 @@ pytest -v
 - Demo PIN: **1234** (shown on the page). You can also set your own 4-digit PIN before inserting the card.
 - Each browser gets its own demo account, so visitors don't affect each other.
 - 3 wrong PIN attempts eject the card.
-- Withdrawal: minimum **$20**, maximum **$500**, and not more than the balance.
+- Withdrawal: minimum **50 TL**, maximum **500 TL**, in **multiples of 50 TL** (the dispenser holds 50, 100 and 200 TL notes), and not more than the balance.
+- Quick amounts: 50, 100, 200, 300 and 500 TL, or type another amount.
+- Notes: choose **Large notes** (largest first, e.g. 350 TL = 200 + 100 + 50) or **Mixed notes** (more 50s and 100s). The breakdown is shown on screen, on the receipt and in the history.
 - The session ends after 2 minutes without activity.
 
 ## API
@@ -78,8 +80,10 @@ pytest -v
 | POST | `/api/card` | Insert the card (optional `new_pin`), returns a session token |
 | POST | `/api/verify-pin` | Check the PIN |
 | GET | `/api/account` | Balance and transaction history |
-| POST | `/api/withdraw` | Withdraw cash |
+| POST | `/api/withdraw` | Withdraw cash: `{"amount_tl": 350, "notes": "large"}` |
 | GET | `/health` | Health check |
 | GET | `/metrics` | Prometheus metrics |
+
+Banknote images: the app only uses low-resolution (72 dpi) copies of the 50, 100 and 200 TL notes with "SPECIMEN" printed across them, following the Central Bank of the Republic of Türkiye (TCMB) rules for reproducing banknotes.
 
 More details: [docs/architecture.md](docs/architecture.md) and [docs/configuration.md](docs/configuration.md).

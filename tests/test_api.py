@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from app.db import breakdown
 from app.main import create_app
 
 
@@ -46,8 +47,9 @@ def logged_in(client, pin="1234"):
     return token
 
 
-def withdraw(client, token, amount):
-    return client.post("/api/withdraw", json={"amount": amount}, headers={"X-Session-Token": token})
+def withdraw(client, token, amount, notes=None):
+    payload = {"amount_tl": amount} if notes is None else {"amount_tl": amount, "notes": notes}
+    return client.post("/api/withdraw", json=payload, headers={"X-Session-Token": token})
 
 
 def account(client, token):
@@ -109,44 +111,62 @@ def test_pin_is_stored_hashed(app, client):
     assert "9876" not in stored and "1234" not in stored
 
 
-# ---- withdrawal rules ---------------------------------------------------------------
+# ---- withdrawal rules (Turkish lira) ------------------------------------------------
 def test_minimum_withdrawal(client):
-    res = withdraw(client, logged_in(client), 10)
+    res = withdraw(client, logged_in(client), 20)
     assert res.status_code == 400
-    assert res.get_json()["message"] == "Minimum withdrawal is $20."
+    assert res.get_json()["message"] == "Minimum withdrawal is 50 TL."
 
 
 def test_maximum_withdrawal(client):
-    res = withdraw(client, logged_in(client), 501)
+    res = withdraw(client, logged_in(client), 550)
     assert res.status_code == 400
-    assert res.get_json()["message"] == "Maximum withdrawal is $500. Please enter an amount of $500 or less."
+    assert res.get_json()["message"] == "Maximum withdrawal is 500 TL. Please enter an amount of 500 TL or less."
+
+
+@pytest.mark.parametrize("amount", [75, 120, 260, 499])
+def test_amount_must_be_multiple_of_50(client, amount):
+    res = withdraw(client, logged_in(client), amount)
+    assert res.status_code == 400
+    assert res.get_json()["error"] == "not_multiple_of_50"
+    assert res.get_json()["message"] == (
+        "This ATM dispenses 50, 100 and 200 TL notes only. Please enter a multiple of 50.")
+
+
+@pytest.mark.parametrize("amount", [50, 100, 300, 450, 500])
+def test_multiples_of_50_are_accepted(client, amount):
+    assert withdraw(client, logged_in(client), amount).status_code == 200
 
 
 def test_insufficient_funds(client):
     token = logged_in(client)
-    balance = account(client, token).get_json()["balance"]  # seeded: $1,200
-    for _ in range(2):
+    assert account(client, token).get_json()["balance_tl"] == 2000  # seeded balance
+    for _ in range(3):
         assert withdraw(client, token, 500).status_code == 200
-    res = withdraw(client, token, 300)
+    assert withdraw(client, token, 300).status_code == 200      # 200 TL left
+    res = withdraw(client, token, 250)
     assert res.status_code == 400
     assert res.get_json()["error"] == "insufficient_funds"
-    assert res.get_json()["message"] == f"Insufficient funds. Your balance is ${balance - 1000:,.0f}."
+    assert res.get_json()["message"] == "Insufficient funds. Your balance is 200 TL."
 
 
-def test_invalid_amount(client):
-    assert withdraw(client, logged_in(client), "abc").status_code == 400
+def test_invalid_amount_and_note_mode(client):
+    token = logged_in(client)
+    assert withdraw(client, token, "abc").status_code == 400
+    assert withdraw(client, token, 100, notes="tiny").get_json()["error"] == "invalid_notes"
 
 
 def test_withdrawal_saved_in_history(client):
     token = logged_in(client)
     before = account(client, token).get_json()
-    res = withdraw(client, token, 60)
+    res = withdraw(client, token, 350)
     assert res.status_code == 200
     after = account(client, token).get_json()
-    assert after["balance"] == before["balance"] - 60
+    assert after["balance_tl"] == before["balance_tl"] - 350
     newest = after["transactions"][0]
-    assert newest["type"] == "Withdrawal" and newest["amount"] == 60
-    assert newest["balance_after"] == after["balance"]
+    assert newest["type"] == "Withdrawal" and newest["amount_tl"] == 350
+    assert newest["balance_after_tl"] == after["balance_tl"]
+    assert newest["notes"] == [{"note": 200, "count": 1}, {"note": 100, "count": 1}, {"note": 50, "count": 1}]
     assert len(after["transactions"]) == len(before["transactions"]) + 1
 
 
@@ -154,6 +174,42 @@ def test_history_is_seeded_and_newest_first(client):
     txs = account(client, logged_in(client)).get_json()["transactions"]
     assert len(txs) >= 3
     assert [t["timestamp"] for t in txs] == sorted((t["timestamp"] for t in txs), reverse=True)
+    assert all(t["notes"] for t in txs if t["type"] == "Withdrawal")
+
+
+# ---- banknote breakdown -----------------------------------------------------------------
+def test_breakdown_large_notes_first():
+    assert breakdown(350) == [{"note": 200, "count": 1}, {"note": 100, "count": 1}, {"note": 50, "count": 1}]
+    assert breakdown(500) == [{"note": 200, "count": 2}, {"note": 100, "count": 1}]
+    assert breakdown(50) == [{"note": 50, "count": 1}]
+
+
+def test_breakdown_mixed_notes():
+    assert breakdown(350, "mixed") == [{"note": 100, "count": 2}, {"note": 50, "count": 3}]
+    assert breakdown(500, "mixed") == [{"note": 100, "count": 4}, {"note": 50, "count": 2}]
+    assert breakdown(100, "mixed") == [{"note": 50, "count": 2}]
+
+
+@pytest.mark.parametrize("mode", ["large", "mixed"])
+def test_breakdown_always_adds_up(mode):
+    for amount in range(50, 501, 50):
+        notes = breakdown(amount, mode)
+        assert sum(n["note"] * n["count"] for n in notes) == amount
+        assert {n["note"] for n in notes} <= {50, 100, 200}
+
+
+def test_breakdown_rejects_bad_amounts():
+    for bad in (0, 75, -50):
+        with pytest.raises(ValueError):
+            breakdown(bad)
+
+
+def test_withdraw_returns_chosen_breakdown(client):
+    res = withdraw(client, logged_in(client), 300, notes="mixed")
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["currency"] == "TRY" and body["note_mode"] == "mixed"
+    assert body["notes"] == [{"note": 100, "count": 2}, {"note": 50, "count": 2}]
 
 
 # ---- session timeout ----------------------------------------------------------------
@@ -199,10 +255,10 @@ def test_visitors_are_isolated(app):
     assert verify(bob, token_b, "1111").status_code == 401
     assert verify(bob, token_b, "1234").status_code == 200
     bob_account = account(bob, token_b).get_json()
-    assert bob_account["balance"] == 1200
+    assert bob_account["balance_tl"] == 2000
     assert all(t["timestamp"] < 1_800_000_000 for t in bob_account["transactions"])
     # Bob cannot use Alice's session either: tokens are per card insert.
-    assert account(alice, token_a).get_json()["balance"] == 700
+    assert account(alice, token_a).get_json()["balance_tl"] == 1500
 
 
 # ---- logging --------------------------------------------------------------------------
